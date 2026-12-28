@@ -1,0 +1,27 @@
+# Copied to compose.override.yaml by e2e.sh. Adds a throwaway WireGuard server, so the tests need no VPN account.
+services:
+  vpn-server:
+    image: ${E2E_SERVER_IMAGE}
+    pull_policy: never
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+    volumes:
+      - ./e2e-server:/etc/wireguard:ro
+    command:
+      - sh
+      - -ec
+      - |
+        ip link add wg0 type wireguard
+        wg setconf wg0 /etc/wireguard/wg0.conf
+        ip addr add 10.99.0.1/24 dev wg0
+        ip link set wg0 up
+        iptables -t nat -A POSTROUTING -s 10.99.0.0/24 -o eth0 -j MASQUERADE
+        touch /tmp/ready
+        exec sleep infinity
+    init: true
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 1s
+      retries: 20

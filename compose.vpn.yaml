@@ -1,0 +1,30 @@
+# Route "vpn": search engines see the VPN's address.
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.4
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    security_opt:
+      - no-new-privileges
+    env_file: vpn.env
+    # SearXNG shares this container's network, so its port is published here.
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-21010}:8080"
+    volumes:
+      - gluetun-data:/gluetun
+      - ./vpn:/gluetun/wireguard:ro
+    restart: unless-stopped
+
+  searxng:
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    volumes:
+      - ./searxng/settings.vpn.yml:/etc/searxng/settings.yml:ro
+
+volumes:
+  gluetun-data:

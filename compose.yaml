@@ -1,0 +1,26 @@
+# SearXNG itself. scripts/up.sh adds the file of the chosen route, which gives
+# it a network: compose.tor.yaml, compose.vpn.yaml, or both.
+name: searxng-gluetun
+
+services:
+  searxng:
+    image: searxng/searxng:2026.12.26-34c191342
+    # Not root: the firewall of the Tor routes tells programs apart by user.
+    user: searxng
+    security_opt:
+      - no-new-privileges
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?run scripts/up.sh, it generates this}
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-}
+    volumes:
+      - searxng-cache:/var/cache/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  searxng-cache:

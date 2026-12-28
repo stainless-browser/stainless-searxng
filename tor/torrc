@@ -1,0 +1,6 @@
+DataDirectory /var/lib/tor
+ClientOnly 1
+# A separate circuit, so usually a separate exit, for each search engine.
+SocksPort 127.0.0.1:9050 IsolateDestAddr
+Log notice stdout
+Log notice file /tmp/tor.log
