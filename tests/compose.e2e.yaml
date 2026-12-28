@@ -1,7 +1,7 @@
-# Adds a throwaway WireGuard server, so the tests need no VPN account.
+# Copied to compose.override.yaml by e2e.sh. Adds a throwaway WireGuard server, so the tests need no VPN account.
 services:
   vpn-server:
-    image: searxng-gluetun-e2e-server
+    image: ${E2E_SERVER_IMAGE}
     pull_policy: never
     cap_add:
       - NET_ADMIN

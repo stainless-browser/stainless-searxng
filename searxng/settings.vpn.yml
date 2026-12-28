@@ -1,9 +1,9 @@
-# Overrides on top of the SearXNG defaults.
+# Overrides on top of the SearXNG defaults, for the vpn route.
 # https://docs.searxng.org/admin/settings/
 use_default_settings: true
 
 general:
-  instance_name: SearXNG
+  instance_name: SearXNG over VPN
 
 search:
   # Suggestions would send every keystroke to a search engine.
@@ -17,6 +17,10 @@ server:
   limiter: false
   # Without this the browser loads thumbnails directly, from the home IP.
   image_proxy: true
+
+outgoing:
+  # Clients such as Stainless stop waiting after 8 seconds.
+  max_request_timeout: 6.0
 
 engines:
   - name: brave

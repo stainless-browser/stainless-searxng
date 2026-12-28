@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
-# Start SearXNG behind the VPN, creating the local configuration on first run.
+# Start SearXNG, creating the local configuration on first run.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 
 DEFAULT_PORT=21010
 umask 077
+
+usage() {
+  cat <<EOF
+Usage: scripts/up.sh [--update] [tor|vpn|vpn-tor]
+
+  tor      search engines see a Tor exit. Needs no VPN (default)
+  vpn      search engines see your VPN's address
+  vpn-tor  search engines see a Tor exit, and Tor connects through your VPN
+
+The choice is saved, so later starts need no argument.
+
+  --update  stop first, get the image versions in the compose files, and build
+            Tor again with the latest packages. Run it after git pull
+EOF
+}
 
 port_busy() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null
@@ -34,19 +49,45 @@ check_vpn_config() {
   fi
 }
 
-prepare_env() {
+prepare_route() {
+  local saved files
   touch .env
+  saved=$(read_var .env SEARXNG_ROUTE)
+  ROUTE=${1:-${saved:-tor}}
+
+  case "$ROUTE" in
+    tor) files=compose.yaml:compose.tor.yaml SERVICES="tor searxng" ;;
+    vpn) files=compose.yaml:compose.vpn.yaml SERVICES="gluetun searxng" ;;
+    vpn-tor) files=compose.yaml:compose.vpn.yaml:compose.tor.yaml:compose.vpn-tor.yaml SERVICES="gluetun tor searxng" ;;
+    *)
+      usage >&2
+      die "unknown route: $ROUTE"
+      ;;
+  esac
+  [ "$ROUTE" = tor ] || check_vpn_config
+  [ ! -f compose.override.yaml ] || files=$files:compose.override.yaml
+
+  # The routes share a port and a network, so the old one has to go first.
+  if [ -n "$saved" ] && [ "$saved" != "$ROUTE" ]; then
+    docker compose down --remove-orphans || die "could not stop the $saved route"
+  fi
+  set_var .env SEARXNG_ROUTE "$ROUTE"
+  # Compose reads this, so plain "docker compose" commands work too.
+  set_var .env COMPOSE_FILE "$files"
+}
+
+prepare_env() {
   if [ -z "$(read_var .env SEARXNG_SECRET)" ]; then
     local secret
     secret=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
     [ "${#secret}" -eq 64 ] || die "could not generate SEARXNG_SECRET"
-    echo "SEARXNG_SECRET=$secret" >>.env
+    set_var .env SEARXNG_SECRET "$secret"
   fi
 
   PORT=$(read_var .env SEARXNG_PORT)
   if [ -n "$PORT" ]; then
     # A saved port may be in bookmarks or a Tailscale mount, so never move it.
-    if [ -z "$(docker compose ps -q gluetun)" ] && port_busy "$PORT"; then
+    if [ -z "$(docker compose ps -q)" ] && port_busy "$PORT"; then
       die "port $PORT is used by another program. Stop it, or change SEARXNG_PORT in .env."
     fi
     return
@@ -57,21 +98,49 @@ prepare_env() {
     PORT=$((PORT + 1))
     [ "$PORT" -lt $((DEFAULT_PORT + 100)) ] || die "no free port from $DEFAULT_PORT up"
   done
-  echo "SEARXNG_PORT=$PORT" >>.env
+  set_var .env SEARXNG_PORT "$PORT"
 }
 
+update=
+route=
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help)
+      usage
+      exit
+      ;;
+    --update) update=1 ;;
+    -*) die "unknown option: $arg, see scripts/up.sh --help" ;;
+    *)
+      [ -z "$route" ] || die "only one route at a time, see scripts/up.sh --help"
+      route=$arg
+      ;;
+  esac
+done
+
 require_docker
-check_vpn_config
+prepare_route "$route"
 prepare_env
 
-# Gluetun goes first: some engines cannot create a container on the network of
-# one that is not running yet.
-for service in gluetun searxng; do
+if [ -n "$update" ]; then
+  docker compose down --remove-orphans || die "could not stop the running version"
+fi
+if [ "$ROUTE" != vpn ]; then
+  if [ -n "$update" ]; then
+    docker compose build --quiet --pull --no-cache tor || die "could not build the Tor image"
+  elif ! docker image inspect "$(docker compose config --images tor | grep -- '-tor$')" >/dev/null 2>&1; then
+    docker compose build --quiet tor || die "could not build the Tor image"
+  fi
+fi
+
+# One at a time, in order: some engines cannot create a container on the network
+# of one that is not running yet.
+for service in $SERVICES; do
   if ! docker compose up -d --wait --wait-timeout 90 "$service"; then
     docker compose logs --tail 40 "$service" >&2
-    die "$service did not become healthy, see the output above. For gluetun the usual cause is wrong or expired VPN credentials."
+    die "$service did not become healthy, see the output above. For gluetun the usual cause is wrong or expired VPN credentials, for tor a network that blocks Tor."
   fi
 done
 
-echo "SearXNG is up: http://127.0.0.1:$PORT"
-echo "Check that searches leave through the VPN: scripts/check.sh"
+echo "SearXNG is up, route $ROUTE: http://127.0.0.1:$PORT"
+echo "Check what search engines see: scripts/check.sh"

@@ -3,3 +3,4 @@ vpn.env
 vpn/*
 !vpn/.gitkeep
 .DS_Store
+compose.override.yaml

@@ -13,14 +13,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Lint scripts
-        run: shellcheck -x scripts/*.sh tests/*.sh
-      - name: End-to-end test
-        run: tests/e2e.sh
+      - run: shellcheck -x scripts/*.sh tests/*.sh tor/entrypoint.sh
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [tor, vpn, vpn-tor]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tests/e2e.sh ${{ matrix.route }}

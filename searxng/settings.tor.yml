@@ -1,0 +1,43 @@
+# Overrides on top of the SearXNG defaults, for the tor and vpn-tor routes.
+# https://docs.searxng.org/admin/settings/
+use_default_settings: true
+
+general:
+  instance_name: SearXNG over Tor
+
+search:
+  # Suggestions would send every keystroke to a search engine.
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+server:
+  # Only reachable from this computer or your tailnet, so no bot limiter.
+  limiter: false
+  # Without this the browser loads thumbnails directly, from the home IP.
+  image_proxy: true
+
+outgoing:
+  # Tor is slow, but clients such as Stainless stop waiting after 8 seconds.
+  request_timeout: 6.0
+  max_request_timeout: 6.0
+  # SearXNG refuses to start when this proxy is not Tor.
+  using_tor_proxy: true
+  proxies:
+    # The h makes Tor look up the names too.
+    all://: socks5h://127.0.0.1:9050
+
+# These answered through Tor on 2026-12-29. Qwant, Seznam and Yep did not.
+engines:
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: google
+    disabled: false
+  # Looks up names directly instead of through Tor. The firewall blocks that.
+  - name: radio browser
+    inactive: true

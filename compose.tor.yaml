@@ -1,0 +1,24 @@
+# Route "tor": search engines see a Tor exit.
+services:
+  tor:
+    build: ./tor
+    cap_add:
+      - NET_ADMIN
+    # SearXNG shares this container's network, so its port is published here.
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-21010}:8080"
+    volumes:
+      - tor-data:/var/lib/tor
+    restart: unless-stopped
+
+  searxng:
+    network_mode: service:tor
+    depends_on:
+      tor:
+        condition: service_healthy
+        restart: true
+    volumes:
+      - ./searxng/settings.tor.yml:/etc/searxng/settings.yml:ro
+
+volumes:
+  tor-data:

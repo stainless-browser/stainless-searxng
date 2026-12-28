@@ -17,3 +17,11 @@ read_var() {
   [ -f "$1" ] || return 0
   sed -n "s/^$2=//p" "$1" | tail -n 1
 }
+
+# set_var FILE NAME VALUE: replace NAME in an env file, or add it.
+set_var() {
+  local rest
+  [ "$(read_var "$1" "$2")" != "$3" ] || return 0
+  rest=$(grep -v "^$2=" "$1" || true)
+  printf '%s\n' ${rest:+"$rest"} "$2=$3" >"$1"
+}

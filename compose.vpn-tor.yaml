@@ -1,0 +1,14 @@
+# Route "vpn-tor", on top of the other two: Tor itself connects through the VPN.
+services:
+  tor:
+    network_mode: service:gluetun
+    ports: !reset []
+    environment:
+      SHARED_WITH_VPN: 1
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+
+  searxng:
+    network_mode: service:gluetun
