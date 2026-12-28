@@ -1,0 +1,46 @@
+name: searxng-gluetun
+
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.4
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    security_opt:
+      - no-new-privileges
+    env_file: vpn.env
+    # SearXNG shares this container's network, so its port is published here.
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-21010}:8080"
+    volumes:
+      - gluetun-data:/gluetun
+      - ./vpn:/gluetun/wireguard:ro
+    restart: unless-stopped
+
+  searxng:
+    image: searxng/searxng:2026.12.26-34c191342
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    security_opt:
+      - no-new-privileges
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?run scripts/up.sh, it generates this}
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - searxng-cache:/var/cache/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  gluetun-data:
+  searxng-cache:

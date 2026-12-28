@@ -1,0 +1,30 @@
+# Overrides on top of the SearXNG defaults.
+# https://docs.searxng.org/admin/settings/
+use_default_settings: true
+
+general:
+  instance_name: SearXNG
+
+search:
+  # Suggestions would send every keystroke to a search engine.
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+server:
+  # Only reachable from this computer or your tailnet, so no bot limiter.
+  limiter: false
+  # Without this the browser loads thumbnails directly, from the home IP.
+  image_proxy: true
+
+engines:
+  - name: brave
+    disabled: false
+  - name: qwant
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  # Often answers VPN addresses with a CAPTCHA.
+  - name: google
+    disabled: true
