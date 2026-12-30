@@ -26,6 +26,11 @@ port_busy() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null
 }
 
+page_answers() {
+  curl -fsS --max-time 5 --retry "$1" --retry-delay 1 --retry-all-errors \
+    -o /dev/null "http://127.0.0.1:$PORT/healthz" 2>/dev/null
+}
+
 check_vpn_config() {
   if [ ! -f vpn.env ]; then
     cp vpn.env.example vpn.env
@@ -124,6 +129,11 @@ prepare_env
 
 if [ -n "$update" ]; then
   docker compose down --remove-orphans || die "could not stop the running version"
+elif [ -n "$(docker compose ps -a -q searxng)" ] && ! page_answers 0; then
+  # When tor or gluetun restarts on its own, the containers that share its
+  # network keep the old one, and still look healthy.
+  # shellcheck disable=SC2086
+  docker compose rm -sf $SERVICES || die "could not stop the broken containers"
 fi
 if [ "$ROUTE" != vpn ]; then
   if [ -n "$update" ]; then
@@ -141,6 +151,7 @@ for service in $SERVICES; do
     die "$service did not become healthy, see the output above. For gluetun the usual cause is wrong or expired VPN credentials, for tor a network that blocks Tor."
   fi
 done
+page_answers 10 || die "SearXNG runs, but http://127.0.0.1:$PORT does not answer. See docker compose logs."
 
 echo "SearXNG is up, route $ROUTE: http://127.0.0.1:$PORT"
 echo "Check what search engines see: scripts/check.sh"

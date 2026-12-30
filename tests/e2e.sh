@@ -6,10 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ROUTE=${1:?usage: tests/e2e.sh tor|vpn|vpn-tor}
-IMAGE="searxng-gluetun-e2e-server-$$"
+IMAGE="stainless-searxng-e2e-server-$$"
 PYTHON=/usr/local/searxng/.venv/bin/python
 work=$(mktemp -d)
-export COMPOSE_PROJECT_NAME="searxng-gluetun-e2e-$$" E2E_SERVER_IMAGE="$IMAGE"
+export COMPOSE_PROJECT_NAME="stainless-searxng-e2e-$$" E2E_SERVER_IMAGE="$IMAGE"
 # Used until up.sh writes .env.
 export SEARXNG_SECRET=unused
 
@@ -113,6 +113,14 @@ settings=$(cat .env)
 scripts/up.sh >/dev/null || flunk "the second start failed"
 [ "$(cat .env)" = "$settings" ] || flunk "a second start changed .env"
 pass "second start keeps route, port and secret"
+
+# What a crash or a reboot does: Compose does not restart the other containers.
+owner=$([ "$ROUTE" = tor ] && echo tor || echo gluetun)
+docker restart "$(docker compose ps -q "$owner")" >/dev/null || flunk "$owner did not restart"
+scripts/up.sh >/dev/null || flunk "up.sh did not repair a restart of $owner"
+curl -fsS --max-time 5 "$url/healthz" >/dev/null || flunk "no page after a restart of $owner"
+[ "$(cat .env)" = "$settings" ] || flunk "the repair changed .env"
+pass "up.sh repairs a restart of $owner"
 
 if [ "$ROUTE" = vpn ]; then
   # The test server leaves through this computer, so the address check must

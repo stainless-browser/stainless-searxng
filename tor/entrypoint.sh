@@ -28,6 +28,9 @@ for ipt in iptables ip6tables; do
   $ipt -I OUTPUT 1 -j TOR_ONLY
 done
 
+# Not truncated in place: after a restart it belongs to tor, and the kernel then
+# refuses to open it, even for root.
+rm -f /tmp/tor.log
 : >/tmp/tor.log
 chown -R tor /var/lib/tor /tmp/tor.log
 exec su-exec tor tor -f /etc/tor/torrc

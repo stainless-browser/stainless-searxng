@@ -1,6 +1,6 @@
 # SearXNG itself. scripts/up.sh adds the file of the chosen route, which gives
 # it a network: compose.tor.yaml, compose.vpn.yaml, or both.
-name: searxng-gluetun
+name: stainless-searxng
 
 services:
   searxng:
