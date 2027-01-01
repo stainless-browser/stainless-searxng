@@ -61,7 +61,7 @@ SearXNG has no network of its own. It shares the one of the Tor or VPN container
 
 - **Browser:** add `http://127.0.0.1:21010/search?q=%s` as a search engine.
 - **Stainless, scripts and AI agents:** see [connecting a client](docs/clients.md).
-- **Phone, over Tailscale:** `tailscale serve --bg --https=8445 http://127.0.0.1:21010`. The port is only published on this computer, so nobody else on your network can reach it.
+- **Phone, over Tailscale:** `tailscale serve --bg --https=8448 http://127.0.0.1:21010`. The port is only published on this computer, so nobody else on your network can reach it.
 
 ## What it hides, and what it does not
 
